@@ -1,0 +1,133 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────
+// Enums
+// ─────────────────────────────────────────────
+
+enum RoomStatus {
+  WAITING
+  AUCTION
+  MATCH
+  FINISHED
+}
+
+enum MatchStatus {
+  PENDING
+  LIVE
+  COMPLETED
+}
+
+enum PlayerRole {
+  BATSMAN
+  BOWLER
+  ALLROUNDER
+}
+
+// ─────────────────────────────────────────────
+// Models
+// ─────────────────────────────────────────────
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  googleId  String?  @unique
+  avatar    String?
+  createdAt DateTime @default(now())
+
+  // Relations
+  hostedRooms  Room[]       @relation("HostedRooms")
+  roomPlayers  RoomPlayer[]
+  teams        Team[]
+
+  @@map("users")
+}
+
+model Room {
+  id        String     @id @default(uuid())
+  code      String     @unique
+  hostId    String
+  status    RoomStatus @default(WAITING)
+  createdAt DateTime   @default(now())
+
+  // Relations
+  host    User         @relation("HostedRooms", fields: [hostId], references: [id], onDelete: Cascade)
+  players RoomPlayer[]
+  teams   Team[]
+  matches Match[]
+
+  @@map("rooms")
+}
+
+model RoomPlayer {
+  id       String   @id @default(uuid())
+  userId   String
+  roomId   String
+  isReady  Boolean  @default(false)
+  joinedAt DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roomId])
+  @@map("room_players")
+}
+
+model Team {
+  id             String   @id @default(uuid())
+  userId         String
+  roomId         String
+  name           String   @default("My Team")
+  purseRemaining Int      @default(100)
+  createdAt      DateTime @default(now())
+
+  // Relations
+  user         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  room         Room    @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  matchesAsA   Match[] @relation("TeamA")
+  matchesAsB   Match[] @relation("TeamB")
+
+  @@unique([userId, roomId])
+  @@map("teams")
+}
+
+model Player {
+  id           String     @id @default(uuid())
+  name         String
+  country      String
+  role         PlayerRole
+  battingOrder Int        @default(0)
+  bowlingStyle String?
+  basePrice    Int        @default(10)
+  createdAt    DateTime   @default(now())
+
+  @@map("players")
+}
+
+model Match {
+  id        String      @id @default(uuid())
+  roomId    String
+  teamAId   String
+  teamBId   String
+  status    MatchStatus @default(PENDING)
+  createdAt DateTime    @default(now())
+
+  // Relations
+  room  Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  teamA Team @relation("TeamA", fields: [teamAId], references: [id])
+  teamB Team @relation("TeamB", fields: [teamBId], references: [id])
+
+  @@map("matches")
+}
